@@ -1,0 +1,7 @@
+category: Network Security
+checkTool: opal
+checkType: terraform
+description: "PCI DSS 4.0 requirement 4.2.1: strong cryptography is required to protect PAN in transit over open, public networks. Use HTTPS or redirect HTTP to HTTPS."
+provider: AWS
+severity: High
+title: "PCI DSS 4.2.1: Load balancer listener accepts plain HTTP"

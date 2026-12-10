@@ -1,0 +1,7 @@
+category: Logging
+checkTool: opal
+checkType: terraform
+description: "PCI DSS 4.0 requirement 10.3.2: audit log files are protected from modification. Set enable_log_file_validation = true."
+provider: AWS
+severity: Medium
+title: "PCI DSS 10.3.2: CloudTrail log file validation is off"

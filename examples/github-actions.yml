@@ -1,0 +1,38 @@
+# FortiCNAPP IaC scan plus readable reports, for .github/workflows/.
+# Repository secrets: LW_ACCOUNT, LW_API_KEY, LW_API_SECRET (and LW_SUBACCOUNT if used).
+
+name: iac-scan
+on: [push, pull_request]
+
+jobs:
+  iac:
+    runs-on: ubuntu-latest
+    env:
+      LW_ACCOUNT: ${{ secrets.LW_ACCOUNT }}
+      LW_API_KEY: ${{ secrets.LW_API_KEY }}
+      LW_API_SECRET: ${{ secrets.LW_API_SECRET }}
+      LW_SUBACCOUNT: ${{ secrets.LW_SUBACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install the CLI and the IaC component
+        run: |
+          curl -s https://raw.githubusercontent.com/lacework/go-sdk/main/cli/install.sh | bash
+          pip install -q checkov
+          lacework component install iac --noninteractive
+      - name: Scan
+        run: lacework iac scan --custom-policy-dir pci-dss-4/policies --disable-docker --noninteractive --save-result iac-result.json || true
+      - name: Report
+        run: |
+          python3 forticnapp_iac_report.py iac-result.json --summary --min-severity high \
+            --map pci-dss-4/policy-map.tsv --group pci \
+            --markdown "$GITHUB_STEP_SUMMARY" --html iac-report.html --fail-on-match
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iac-report
+          path: |
+            iac-report.html
+            iac-result.json
+          retention-days: 90

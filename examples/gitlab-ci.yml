@@ -1,0 +1,37 @@
+# FortiCNAPP IaC scan plus readable reports, for .gitlab-ci.yml.
+# CI/CD variables: LW_ACCOUNT (for example example.lacework.net), LW_API_KEY,
+# LW_API_SECRET, and LW_SUBACCOUNT if your tenant uses one. Leave "Protect variable"
+# off so merge request pipelines on feature branches receive them.
+# Copy forticnapp_iac_report.py and pci-dss-4/ into the repository, or fetch them
+# in before_script.
+
+stages: [security-scan]
+
+iac_report:
+  stage: security-scan
+  image: python:3.12-slim
+  variables:
+    MIN_SEVERITY: "high"          # critical | high | medium | low | info
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl git > /dev/null
+    - curl -s https://raw.githubusercontent.com/lacework/go-sdk/main/cli/install.sh | bash
+    - pip install -q checkov
+    - lacework component install iac --noninteractive
+  script:
+    # exits 161 when findings pass the codesec.yaml exit conditions; the report step decides
+    - lacework iac scan --custom-policy-dir pci-dss-4/policies --disable-docker --noninteractive
+        --save-result iac-result.json || true
+    - python3 forticnapp_iac_report.py iac-result.json
+        --summary --min-severity "$MIN_SEVERITY"
+        --junit iac-junit.xml
+        --codequality gl-code-quality-report.json
+        --map pci-dss-4/policy-map.tsv --group pci --html iac-report.html
+        --fail-on-match
+  artifacts:
+    when: always
+    expire_in: 1 year             # keeps results for the period report
+    expose_as: "FortiCNAPP IaC report"
+    paths: [iac-report.html, iac-result.json]
+    reports:
+      junit: iac-junit.xml
+      codequality: gl-code-quality-report.json

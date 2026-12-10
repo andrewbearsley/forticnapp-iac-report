@@ -1,0 +1,7 @@
+category: Identity and Access Management
+checkTool: opal
+checkType: terraform
+description: "PCI DSS 4.0 requirement 8.3.6: passwords are at least 12 characters. Set minimum_password_length to 12 or more."
+provider: AWS
+severity: Medium
+title: "PCI DSS 8.3.6: IAM password policy allows passwords under 12 characters"

@@ -1,0 +1,144 @@
+policy_id	checkov_id	title	pci_requirement	rationale
+lacework-iac-aws-general-7	ckv-aws-148	It is AWS best practice to not use the default VPC for workflows	1.2.1	Default VPC has default routes and security groups that are not a defined NSC configuration
+lacework-iac-aws-security-9	ckv-aws-23	Missing description for security group/security group rule	1.2.5	Rule description documents the business need for each allowed service, protocol and port
+lacework-iac-aws-compute-4	ckv-aws-117	Ensure AWS Lambda function is configured inside a VPC	1.3.1	Lambda outside a VPC is not behind security groups or NACLs
+lacework-iac-aws-general-2	ckv-aws-123	Ensure that VPC Endpoint Service is configured for Manual Acceptance	1.3.1	VPC endpoint service auto-accepts connections; inbound connections must be approved
+lacework-iac-aws-network-2	ckv2-aws-5	AWS resources must specify a Security Group	1.3.1	Resource without an explicit security group falls back to the default group; NSC rules must be defined
+lacework-iac-aws-network-3		Network ACL allows ingress from 0.0.0.0/0	1.3.1	NACL allows ingress from 0.0.0.0/0
+lacework-iac-aws-network-4		Network ACL ingress must not permit all ports	1.3.1	NACL ingress permits all ports
+lacework-iac-aws-network-9	ckv-aws-100	Ensure Amazon EKS Node group has implicit SSH access from 0.0.0.0/0	1.3.1	EKS node group SSH open to 0.0.0.0/0
+lacework-iac-aws-network-16	ckv-aws-25	Ensure no security groups allow ingress from 0.0.0.0/0 to port 3389	1.3.1	RDP open to the internet
+lacework-iac-aws-security-3		An ingress security group rule allows traffic from /0	1.3.1	Ingress open to 0.0.0.0/0 or ::/0; inbound traffic must be restricted to what is necessary
+lacework-iac-aws-security-4		An egress security group rule allows traffic from /0	1.3.2	Egress open to 0.0.0.0/0; outbound traffic must be restricted to what is necessary
+lacework-iac-aws-general-11	ckv-aws-164	Ensure Transfer Server is not exposed publicly	1.4.1	Transfer Family server exposed publicly
+lacework-iac-aws-loadbalancers-1		ALB/NLB is exposed to the internet	1.4.1	Internet-facing ALB/NLB; confirm it is an approved entry point into the CDE
+lacework-iac-aws-loadbalancers-2		Classic load balancer is exposed to the internet	1.4.1	Internet-facing classic load balancer; confirm it is an approved entry point
+lacework-iac-aws-network-1	ckv-aws-38	EKS should not allow public access to API endpoint	1.4.1	EKS API endpoint reachable from the internet; NSCs required between trusted and untrusted networks
+lacework-iac-aws-network-5	ckv-aws-88	EC2 instances should not have a public IP association (IPv4)	1.4.1	EC2 instance gets a public IPv4 address
+lacework-iac-aws-network-13	ckv-aws-122	Disable Direct Internet Access for Amazon SageMaker Notebook Instances	1.4.1	SageMaker notebook has direct internet access
+lacework-iac-aws-network-14	ckv-aws-130	Ensure VPC Subnets Do Not Automatically Assign Public IP Addresses	1.4.1	Subnet auto-assigns public IP addresses
+lacework-iac-aws-network-6	ckv-aws-154	Ensure Redshift is not deployed outside of a VPC	1.4.4	Redshift outside a VPC
+lacework-iac-aws-network-10	ckv-aws-102	Ensure Neptune Cluster instance is not publicly available	1.4.4	Publicly available Neptune instance
+lacework-iac-aws-network-11	ckv-aws-137	Ensure that Amazon Elasticsearch Service domains are configured inside a VPC	1.4.4	Elasticsearch domain outside a VPC
+lacework-iac-aws-queues-1	ckv-aws-69	Ensure MQ Broker is not publicly exposed	1.4.4	Publicly exposed MQ broker
+lacework-iac-aws-storage-3	ckv-aws-17 (upstream)	RDS instance is publicly accessible	1.4.4	Publicly accessible RDS instance; stores of cardholder data must not be reachable from untrusted networks
+lacework-iac-aws-storage-16	ckv-aws-87	Redshift cluster should not be publicly accessible	1.4.4	Publicly accessible Redshift cluster
+lacework-iac-aws-storage-18	ckv-aws-89	DMS replication instance should not be publicly accessible	1.4.4	Publicly accessible DMS replication instance
+lacework-iac-aws-storage-1	ckv-aws-53,ckv-aws-54,ckv-aws-55,ckv-aws-56	S3 bucket does not block public access	1.4.4, 7.2.1	S3 public access block missing; data stores must not be publicly reachable
+lacework-iac-aws-storage-23	ckv-aws-20	S3 Bucket has an ACL defined which allows public READ access	1.4.4, 7.2.1	S3 ACL grants public READ
+lacework-iac-aws-storage-27	ckv-aws-57	S3 Bucket ACL or Policy Allows Public Write Access	1.4.4, 7.2.1	S3 ACL or policy grants public WRITE
+lacework-iac-aws-general-1	ckv-aws-79	Ensure Instance Metadata Service Version 1 is not enabled	2.2.6	IMDSv1 enabled; insecure metadata service configuration allows credential theft through SSRF
+lacework-iac-aws-loadbalancers-3	ckv-aws-131	Load balancers should drop invalid headers	2.2.6	Load balancer forwards invalid HTTP headers; secure configuration parameter
+lacework-iac-aws-encryption-1	ckv-aws-8	Launch configuration with unencrypted EBS block device	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-2		DAX Cluster should encrypt data at rest	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-3		Ensure all data stored in the SQS queue is encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-4	ckv-aws-26	Unencrypted SNS topic	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-8		Elasticsearch domain is not encrypted at rest	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-9	ckv-aws-78,ckv-aws-147	CodeBuild artifacts and logs should be encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-16	ckv-aws-96	RDS Cluster should have storage encryption enabled	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-17	ckv-aws-16	RDS DB instance should have storage encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-encryption-18	ckv-aws-29	Unencrypted Elasticache Replication Group	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-encryption-19	ckv-aws-184	Elastic File System should be encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-22	ckv-aws-43,ckv-aws-185	Kinesis stream is not encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-25	ckv-aws-160	Ensure that Timestream database is encrypted with KMS CMK	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-26	ckv-aws-177	Ensure Kinesis Video Stream is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-27	ckv-aws-180	Ensure Image Builder component is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-28	ckv-aws-181	Ensure S3 Object Copy is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-29	ckv-aws-182,ckv-aws-74	Ensure AWS DocumentDB is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-30	ckv-aws-187	Ensure Sagemaker domain is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-32	ckv-aws-22,ckv2-aws-24	SageMaker Notebook is encrypted at rest with KMS CMK	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-33	ckv-aws-3	Ensure all data stored in the EBS is secured	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-36	ckv-aws-191	Ensure Elasticache replication group is encrypted by KMS	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-39	ckv-aws-99	Ensure Glue Security Configuration Encryption is enabled	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-40	ckv-aws-98	Ensure data in Sagemaker Endpoint is encrypted at rest	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-41	ckv-aws-119	Ensure DynamoDB Tables are encrypted using KMS	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-42	ckv-aws-178	Ensure fx ontap file system is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-43	ckv-aws-179	Ensure FSX Windows filesystem is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-44	ckv-aws-190	Ensure lustre file systems with persistent deployment are encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-45	ckv-aws-136	Ensure that ECR repositories are encrypted using KMS	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-46	ckv-aws-140	Ensure that RDS global clusters are encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-48	ckv-aws-186	Ensure S3 bucket Object is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-51	ckv-aws-183	Ensure EBS Snapshot Copy is Encrypted Using a Customer Managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-encryption-53	ckv-aws-189	Ensure EBS Volume is encrypted by KMS using a customer managed Key (CMK)	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-general-5	ckv-aws-155	Ensure that Workspace user volumes are encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-general-6	ckv-aws-156	Ensure that Workspace root volumes are encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-security-6	ckv-aws-106	Ensure EBS default encryption is enabled	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-security-7	ckv-aws-142,ckv-aws-64,ckv-aws-188	Ensure that Redshift cluster is encrypted by KMS	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-4		RDS instance does not encrypt Performance Insights	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-5	ckv-aws-77	Athena database not encrypted at rest	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-6	ckv-aws-159	Athena workgroup not encrypted at rest	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-12	ckv-aws-166	Ensure Backup Vault is encrypted at rest using KMS CMK	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-14	ckv-aws-44	Ensure Neptune Cluster storage is securely encrypted	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-17	ckv-aws-82	Athena Workgroup should enforce configuration check	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-storage-21	ckv-aws-94	Ensure Glue Data Catalog Encryption is enabled	3.5.1	Encryption at rest; protects stored data where cardholder data could reside
+lacework-iac-aws-security-8	ckv-aws-149	Ensure that Secrets Manager secret is encrypted using KMS	3.5.1, 3.6.1	Secrets Manager secret encrypted with a KMS key
+lacework-iac-aws-encryption-10		EKS Clusters should encrypt secrets	3.5.1, 8.3.2	EKS secrets envelope-encrypted with KMS
+lacework-iac-aws-encryption-37	ckv-aws-173	Ensure Lambda environment variables are encrypted	3.5.1, 8.3.2	Lambda environment variables (often credentials) encrypted
+lacework-iac-aws-encryption-5		A KMS key is not configured to auto-rotate	3.6.1, 3.7.4	KMS key rotation; cryptographic keys changed at end of cryptoperiod
+lacework-iac-aws-security-1	ckv-aws-33	KMS master keys should not be globally accessible	3.6.1, 7.2.1	KMS key policy allows global access; keys must be restricted to the fewest custodians
+lacework-iac-aws-encryption-6		CloudFront viewer protocol policy should be set to https-only or redirect-to-http	4.2.1	CloudFront viewers must use HTTPS
+lacework-iac-aws-encryption-7		A MSK cluster allows unencrypted data in transit	4.2.1	MSK allows plaintext in transit (4.2.1 targets public networks; good practice inside the CDE)
+lacework-iac-aws-encryption-12	ckv-aws-6	ElasticSearch node-to-node encryption not enabled	4.2.1	Elasticsearch node-to-node encryption (internal link; good practice inside the CDE)
+lacework-iac-aws-encryption-13		OpenSearch node-to-node encryption not enabled	4.2.1	OpenSearch node-to-node encryption (internal link; good practice inside the CDE)
+lacework-iac-aws-encryption-14	ckv-aws-054	ElasticSearch domains should enforce HTTPS	4.2.1	Elasticsearch domain must enforce HTTPS
+lacework-iac-aws-encryption-20		Enable transit encryption for Elasticache RG	4.2.1	ElastiCache transit encryption (internal link; good practice inside the CDE)
+lacework-iac-aws-security-5	ckv-aws-105	Ensure Redshift uses SSL	4.2.1	Redshift requires SSL connections
+lacework-iac-aws-tls-1	ckv-aws-2	Amazon ALBs should implement HTTPS	4.2.1	ALB listeners must use HTTPS
+lacework-iac-aws-tls-2	ckv-aws-103	An outdated SSL policy is in use by a load balancer	4.2.1	Outdated load balancer SSL policy; strong cryptography only
+lacework-iac-aws-tls-3		CloudFront distribution uses outdated SSL/TLS protocols	4.2.1	CloudFront uses outdated SSL/TLS protocols
+lacework-iac-aws-tls-4		API Gateway domain name uses outdated SSL/TLS protocol	4.2.1	API Gateway custom domain uses outdated TLS
+lacework-iac-aws-tls-5		ElasticSearch domain endpoint uses outdated TLS policy	4.2.1	Elasticsearch endpoint uses outdated TLS policy
+lacework-iac-aws-tls-7	ckv-aws-127	Ensure Elastic Load Balancer(s) Use SSL Certificates from AWS Certificate Manager	4.2.1	Load balancer certificates from ACM; trusted, valid certificates
+lacework-iac-aws-security-2	ckv-aws-163	Ensure ECR image scanning on push is enabled	6.3.1	ECR scan on push identifies image vulnerabilities
+lacework-iac-aws-general-4	ckv-aws-141	Ensure that redshift cluster allows version upgrade by default	6.3.3	Redshift version upgrades allowed so security patches apply
+lacework-iac-aws-encryption-21	ckv-aws-192	Ensure WAF prevents message lookup in Log4j2. See CVE-2021-44228 aka log4jshell	6.4.2	WAF blocks Log4Shell (CVE-2021-44228) lookups
+lacework-iac-aws-security-13	ckv-aws-68	CloudFront Distribution should have WAF enabled	6.4.2	WAF in front of public-facing web content
+lacework-iac-aws-security-19	ckv-aws-175	Ensure AWS WAF Web ACLs Have Associated Rules	6.4.2	WAF web ACL has rules; an empty ACL detects and blocks nothing
+lacework-iac-aws-compute-1		Ensure that lambda function permission has a source ARN specified	7.2.1	Lambda permission without source ARN lets any resource of that service invoke it
+lacework-iac-aws-iam-5	ckv-aws-170	Ensure QLDB ledger permissions mode is set to STANDARD	7.2.1	QLDB STANDARD permissions mode enforces fine-grained access
+lacework-iac-aws-security-11	ckv-aws-72	Ensure SQS policy does not allow ALL (*) actions	7.2.1	SQS policy allows all actions
+lacework-iac-aws-storage-25	ckv-aws-70	Ensure S3 bucket policies do not allow actions with wildcard Principal	7.2.1	S3 bucket policy allows actions for a wildcard principal
+lacework-iac-aws-iam-8	ckv-aws-1	Ensure IAM policies do not allow administrative privileges	7.2.1, 7.2.2	IAM policy grants full admin; least privilege
+lacework-iac-aws-iam-13	ckv-aws-49	Ensure no IAM policies documents allow '*' as a statement's actions	7.2.1, 7.2.2	IAM policy allows Action '*'; least privilege
+lacework-iac-aws-security-12	ckv-aws-59	Ensure no open access to backend resources through API	7.2.1, 8.2.1	API Gateway method without authorization opens backend resources
+lacework-iac-aws-iam-6	ckv2-aws-21	Ensure IAM users are members of an IAM group	7.2.2	Users get privileges through groups (job function), not one by one
+lacework-iac-aws-iam-7	ckv-aws-40	Ensure IAM policies are attached only to groups	7.2.2	Policies attached to groups, not users
+lacework-iac-aws-encryption-34	ckv-aws-31	Ensure Elasticache replication group has auth token	8.3.1	ElastiCache replication group requires an auth token
+lacework-iac-aws-iam-1	ckv-aws-162	Ensure RDS cluster has IAM authentication enabled	8.3.1	RDS cluster IAM database authentication; individual, centrally managed credentials
+lacework-iac-aws-iam-10	ckv-aws-161	Ensure RDS database has IAM authentication enabled	8.3.1	RDS instance IAM database authentication
+lacework-iac-aws-security-14	ckv-aws-114	Ensure that EMR clusters have Kerberos Enabled	8.3.1	EMR cluster Kerberos authentication
+lacework-iac-aws-iam-2	ckv-aws-10	IAM Password policy should have minimum password length of 14 or more characters	8.3.6	Password minimum length (PCI v4.0 needs 12 or more; policy checks 14)
+lacework-iac-aws-iam-3		IAM Password policy should prevent password reuse	8.3.7	Password reuse prevention
+lacework-iac-aws-iam-4		IAM Password policy should have expiry less than or equal to 90 days	8.3.9	Password expiry at 90 days or less
+lacework-iac-aws-secrets-1		Task definition defines sensitive environment variable(s)	8.6.2	ECS task definition hard-codes sensitive values in environment variables
+lacework-iac-aws-general-12	ckv-aws-121	Ensure AWS Config is enabled in all regions	10.2.1	AWS Config records configuration changes in all regions
+lacework-iac-aws-loadbalancers-4	ckv-aws-92	Ensure the ELB has access logging enabled	10.2.1	ELB access logging
+lacework-iac-aws-loadbalancers-5	ckv-aws-91	Ensure the ELBv2 has access logging enabled	10.2.1	ELBv2 access logging
+lacework-iac-aws-logging-1	ckv-aws-37	EKS Cluster should have control plane logging enabled	10.2.1	EKS control plane (audit) logging
+lacework-iac-aws-logging-2	ckv-aws-67	Ensure CloudTrail is enabled in all Regions	10.2.1	CloudTrail in all regions; audit logs for all components
+lacework-iac-aws-logging-4	ckv-aws-86	Ensure Cloudfront distribution has Access Logging enabled	10.2.1	CloudFront access logging
+lacework-iac-aws-logging-5	ckv-aws-76	Ensure API Gateway has Access Logging enabled	10.2.1	API Gateway access logging
+lacework-iac-aws-logging-6	ckv-aws-95	Ensure API Gateway V2 has Access Logging enabled	10.2.1	API Gateway V2 access logging
+lacework-iac-aws-logging-8	ckv-aws-101	Ensure Neptune logging is enabled	10.2.1	Neptune audit logging
+lacework-iac-aws-logging-9	ckv-aws-104	Ensure DocDB has audit logs enabled	10.2.1	DocumentDB audit logs
+lacework-iac-aws-logging-10	ckv-aws-194	Ensure AppSync has Field-Level logs enabled	10.2.1	AppSync field-level logs
+lacework-iac-aws-logging-11	ckv2-aws-4	Ensure API Gateway stage has logging level defined	10.2.1	API Gateway stage logging level defined
+lacework-iac-aws-logging-12	ckv-aws-48	Ensure Amazon MQ Broker logging is enabled	10.2.1	Amazon MQ broker logging
+lacework-iac-aws-logging-14	ckv-aws-193	Ensure AppSync GraphQl Api has logging enabled	10.2.1	AppSync GraphQL API logging
+lacework-iac-aws-logging-15	ckv-aws-75	Ensure Global Accelerator accelerator has flow logs enabled	10.2.1	Global Accelerator flow logs
+lacework-iac-aws-logging-16	ckv-aws-80	Ensure Amazon MSK Cluster logging is enabled	10.2.1	MSK broker logging
+lacework-iac-aws-logging-17	ckv-aws-71	Ensure Redshift Cluster logging is enabled	10.2.1	Redshift audit logging
+lacework-iac-aws-logging-18		Audit logging should be enabled for Elastic Search domains	10.2.1	Elasticsearch audit logging
+lacework-iac-aws-logging-19		Audit logging should be enabled for OpenSearch Service domains	10.2.1	OpenSearch audit logging
+lacework-iac-aws-logging-20		Application Logging Should Be Enabled for OpenSearch Service Domains	10.2.1	OpenSearch application/error logging supports security event review
+lacework-iac-aws-logging-21		Application Logging Should Be Enabled for Amazon Elasticsearch Service Domains	10.2.1	Elasticsearch application/error logging supports security event review
+lacework-iac-aws-logging-22	ckv-aws-176	Ensure Logging is Enabled for AWS WAF Web Access Control Lists	10.2.1	WAF web ACL logging
+lacework-iac-aws-logging-23	ckv-aws-129	Enable Appropriate Logging for Amazon RDS Instances	10.2.1	RDS log exports to CloudWatch
+lacework-iac-aws-logging-24	ckv2-aws-11	Ensure VPC Flow Logging is enabled for all VPCs	10.2.1	VPC flow logs record network traffic
+lacework-iac-aws-storage-2	ckv-aws-18 (upstream)	S3 bucket does not have access logging	10.2.1	S3 server access logging
+lacework-iac-aws-storage-15	ckv-aws-85	Ensure DocumentDB Logging is enabled	10.2.1	DocumentDB log export
+lacework-iac-aws-logging-25	ckv-aws-113	Ensure AWS Systems Manager Session Manager logs are encrypted in S3 or CloudWatch	10.2.1, 10.3.2	Session Manager admin session logs captured and encrypted
+lacework-iac-aws-encryption-11	ckv-aws-35	CloudTrail log files should be encrypted with customer managed KMS keys	10.3.2	CloudTrail logs encrypted with a customer-managed KMS key; audit logs protected
+lacework-iac-aws-encryption-24	ckv-aws-158	Ensure that CloudWatch Log Group is encrypted by KMS	10.3.2	CloudWatch log group encrypted with KMS; audit logs protected
+lacework-iac-aws-logging-3	ckv-aws-36	CloudTrail log file validation should be enabled	10.3.4	CloudTrail log file validation detects changes to audit logs
+lacework-iac-aws-monitoring-2	ckv-aws-66	Ensure CloudWatch log groups retains logs for at least 1 year	10.5.1	Log retention of at least 1 year
