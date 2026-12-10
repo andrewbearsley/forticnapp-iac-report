@@ -100,6 +100,14 @@ Findings come back with IDs such as `c-opl-pci-dss-1-3-1-sg-public-ingress`. The
 - GitLab: [`examples/gitlab-ci.yml`](examples/gitlab-ci.yml). Scan, log summary, Tests tab, Code Quality widget, and an HTML report linked from the merge request. Keeps results for a year.
 - GitHub Actions: [`examples/github-actions.yml`](examples/github-actions.yml). Scan, Markdown job summary, and the HTML report as an artifact.
 
+On a merge request, GitLab shows the Code Quality widget, the test summary and a link to the HTML report:
+
+![GitLab merge request with the report step results](docs/gitlab-merge-request.png)
+
+The job log starts with the failed findings:
+
+![GitLab job log with the severity summary](docs/gitlab-job-log.png)
+
 Both examples run the scan with `|| true`. The CLI exits with 161 when findings pass the exit conditions in `.lacework/codesec.yaml`. The report step then sets the result with `--fail-on-match`.
 
 ![Scan report grouped by PCI DSS requirement](docs/scan-report.png)
