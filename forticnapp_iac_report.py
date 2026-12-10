@@ -20,7 +20,7 @@ Outputs, all optional:
   --markdown FILE      Markdown, for a GitHub job summary or a merge request note
   --html FILE          one-page HTML report
 
-Standard library only. Python 3.9 or later.
+Standard library only. Python 3.10 or later.
 """
 import argparse
 import csv

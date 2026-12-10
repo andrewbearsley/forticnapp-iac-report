@@ -1,7 +1,7 @@
 # Readable reports for FortiCNAPP IaC scans
 
 ![License](https://img.shields.io/github/license/andrewbearsley/forticnapp-iac-report)
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 Turns the JSON from `lacework iac scan --save-result` into reports people read: a short job log summary, GitLab test and code quality reports, Markdown for a GitHub job summary, and HTML grouped by severity or by PCI DSS 4.0 requirement. Several results in give a period report for a compliance review cycle.
 
@@ -11,7 +11,7 @@ A community resource from a Fortinet engineer. It is not an official Fortinet pr
 
 ## Install
 
-Python 3.9 or later, standard library only.
+Python 3.10 or later, standard library only.
 
 ```bash
 git clone https://github.com/andrewbearsley/forticnapp-iac-report.git
