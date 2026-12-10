@@ -86,6 +86,14 @@ class PeriodReport(unittest.TestCase):
         run(tmp, "--html", out)
         self.assertNotIn("<script>", out.read_text())
 
+    def test_since_drops_older_results(self):
+        out = pathlib.Path(tempfile.mkdtemp()) / "period.html"
+        r = run(RESULTS, "--since", "2026-12-10", "--html", out)
+        self.assertEqual(r.returncode, 0)
+        page = out.read_text()
+        self.assertIn("1 scan of ", page)       # a folder always gives a period report
+        self.assertIn("period report", page)
+
 class Errors(unittest.TestCase):
     def test_missing_result_exits_2(self):
         r = run("missing.json", "--summary")

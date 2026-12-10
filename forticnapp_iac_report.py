@@ -37,7 +37,7 @@ import time
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 CQ_SEVERITY = {"critical": "blocker", "high": "critical", "medium": "major", "low": "minor", "info": "info"}
@@ -317,7 +317,7 @@ def write_period_html(scans, group, mapping, min_sev, path):
     body.append("</table>")
     summary = requirement_summary(scans, rows, mapping) if group == "pci" else ""
     repos = ", ".join(e(b) for b in sorted(latest)) if len(latest) <= 3 else f"{len(latest)} repository branches"
-    meta = (f'<div class="meta">{len(scans)} scans of {repos}, '
+    meta = (f'<div class="meta">{len(scans)} scan{"s" if len(scans) != 1 else ""} of {repos}, '
             f'{e(day(scans[0].get("completedAt")))} to {e(day(scans[-1].get("completedAt")))}. '
             f'Findings at {min_sev} or above.</div><div>{chips(open_f)}</div>'
             f'<div class="meta" style="margin-top:10px">{len(open_f)} open at the latest scan, '
@@ -366,12 +366,15 @@ def main(argv=None):
     ap.add_argument("--map", help="TSV mapping policy IDs to requirements, e.g. pci-dss-4/policy-map.tsv")
     ap.add_argument("--group", choices=["severity", "pci"], default="severity")
     ap.add_argument("--branch", help="use only results from this branch, e.g. main")
+    ap.add_argument("--since", help="use only results completed on or after this date, YYYY-MM-DD")
     ap.add_argument("--fail-on-match", action="store_true",
                     help="exit 1 when a failed finding at or above --min-severity is left")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
 
     scans = load_results(a.results)
+    if a.since:
+        scans = [s for s in scans if (s.get("completedAt") or "")[:10] >= a.since] or fail(f"no results since {a.since}")
     if a.branch:
         scans = [s for s in scans if s.get("gitBranch") == a.branch] or fail(f"no results from branch {a.branch}")
     if len({branch_of(s) for s in scans}) > len({s.get("gitRepoName") for s in scans}):
@@ -381,7 +384,8 @@ def main(argv=None):
     if a.group == "pci" and not mapping:
         print("note: no --map given, only custom pci_dss_* policies will be grouped", file=sys.stderr)
 
-    if len(scans) > 1:
+    period = len(scans) > 1 or any(pathlib.Path(p).is_dir() for p in a.results)
+    if period:
         if a.html:
             write_period_html(scans, a.group, mapping, a.min_severity, a.html)
         if a.summary or a.junit or a.codequality or a.markdown or a.fail_on_match:
@@ -396,7 +400,7 @@ def main(argv=None):
         write_codequality(failed, a.codequality)
     if a.markdown:
         write_markdown(scan, failed, a.group, mapping, a.markdown)
-    if a.html and len(scans) == 1:
+    if a.html and not period:
         write_scan_html(scan, failed, a.group, mapping, a.html)
     for path in (a.junit, a.codequality, a.markdown, a.html):
         if path:

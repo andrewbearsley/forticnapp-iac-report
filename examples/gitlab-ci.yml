@@ -1,4 +1,4 @@
-# FortiCNAPP IaC scan plus readable reports. Add the job to .gitlab-ci.yml.
+# FortiCNAPP IaC scan plus readable reports. Add the jobs to .gitlab-ci.yml.
 #
 # Needs, in the repository:
 #   forticnapp_iac_report.py and the pci-dss-4/ folder from this repo
@@ -7,12 +7,25 @@
 #   and LW_SUBACCOUNT if your tenant uses one.
 # Merge request pipelines run on feature branches, so the variables can't be
 # protected. Anyone who can push a branch can read them. Use an API key made for CI.
+#
+# Jobs:
+#   iac_report    scans merge requests and the default branch. Reports in the job
+#                 log, Tests tab and Code Quality widget. Fails merge requests that
+#                 leave findings at MIN_SEVERITY or above
+#   pci_evidence  runs after iac_report on the default branch. Adds the result to
+#                 the evidence folder from the last pipeline and builds a PCI period
+#                 report for the last 12 months
+#
+# Add a weekly pipeline schedule on the default branch (Build > Pipeline
+# schedules). It needs no variables, and it adds a result in weeks with no commits.
 
 iac_report:
   stage: test                     # or a stage you already have
   image: python:3.12-slim
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables:
+        GATE: "--fail-on-match"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH   # pushes and scheduled pipelines
   variables:
     MIN_SEVERITY: "high"          # critical | high | medium | low | info
@@ -32,12 +45,53 @@ iac_report:
         --junit iac-junit.xml
         --codequality gl-code-quality-report.json
         --map pci-dss-4/policy-map.tsv --group pci --html iac-report.html
-        --fail-on-match
+        $GATE
   artifacts:
     when: always
-    expire_in: 1 year             # collect the default-branch results before then
+    expire_in: 30 days
     expose_as: "FortiCNAPP IaC report"
     paths: [iac-report.html, iac-result.json]
     reports:
       junit: iac-junit.xml
       codequality: gl-code-quality-report.json
+
+# Evidence store: the project's package registry (Deploy > Package registry),
+# generic package "pci-evidence". Package files don't expire. The job token
+# uploads and reads them on any GitLab tier, so no extra GitLab token is needed.
+pci_evidence:
+  stage: test
+  image: python:3.12-slim
+  needs: [iac_report]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl jq > /dev/null
+  script:
+    - |
+      pkg="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages"
+      auth="JOB-TOKEN:$CI_JOB_TOKEN"
+      # Store this pipeline's result
+      curl -fsS -H "$auth" --upload-file iac-result.json \
+        "$pkg/generic/pci-evidence/results/$(date -u +%Y%m%dT%H%M%SZ).json" > /dev/null
+      # Fetch the results of the last 12 months
+      since=$(date -u -d '12 months ago' +%Y%m%d)
+      id=$(curl -fsS -H "$auth" "$pkg?package_type=generic&package_name=pci-evidence" |
+        jq -r '.[] | select(.name == "pci-evidence") | .id' | head -1)
+      mkdir -p evidence
+      page=1
+      while :; do
+        files=$(curl -fsS -H "$auth" "$pkg/$id/package_files?per_page=100&page=$page" | jq -r '.[].file_name')
+        [ -n "$files" ] || break
+        for f in $files; do
+          [ "${f%%T*}" -ge "$since" ] || continue
+          curl -fsSL -H "$auth" -o "evidence/$f" "$pkg/generic/pci-evidence/results/$f"
+        done
+        page=$((page + 1))
+      done
+      echo "Results since $since: $(ls evidence | wc -l)"
+    - python3 forticnapp_iac_report.py evidence
+        --group pci --map pci-dss-4/policy-map.tsv --html pci-period-report.html
+  artifacts:
+    expire_in: 1 year
+    expose_as: "PCI period report"
+    paths: [pci-period-report.html]

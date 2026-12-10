@@ -15,12 +15,14 @@ Turns <a href="https://www.fortinet.com/products/forticnapp" target="_blank">For
 
 1. The pipeline runs `lacework iac scan`. The scan runs on your runner, sends its results to your FortiCNAPP tenant, and saves a copy as JSON.
 2. `forticnapp_iac_report.py` reads that JSON and writes the reports. It needs no credentials and makes no network calls.
-3. The CI system keeps the JSON as a job artifact. Later, you collect the default-branch results for a period and run the report on the folder.
+3. On the default branch, an evidence job stores the result in the GitLab package registry. It then builds a period report from the results of the last 12 months. A weekly schedule adds a result in weeks with no commits.
 
 ```
-lacework iac scan ──> iac-result.json ──> report step ──> job log, Tests tab, Code Quality, HTML
-                            │
-                            └──> kept as an artifact ──> collected for the period ──> period report
+Merge request or default branch:
+  lacework iac scan ──> iac-result.json ──> report step ──> job log, Tests tab, Code Quality, HTML
+
+Default branch only:
+  iac-result.json ──> package registry ──> results of the last 12 months ──> PCI period report
 ```
 
 ## Requirements
@@ -31,7 +33,7 @@ lacework iac scan ──> iac-result.json ──> report step ──> job log, T
 | The scan | The lacework CLI with its IaC component, and Checkov (the component runs it for part of its checks) |
 | Credentials | A FortiCNAPP API key: `LW_ACCOUNT`, `LW_API_KEY`, `LW_API_SECRET`, and `LW_SUBACCOUNT` if your tenant uses one. Store them as CI/CD variables or secrets |
 | PCI grouping | The `pci-dss-4/` folder from this repo |
-| Collecting results from GitLab | `curl`, `jq`, and a GitLab token with `read_api` |
+| Evidence in GitLab | The package registry turned on for the project, and a weekly pipeline schedule on the default branch. No extra token: the job token reads and writes the registry |
 
 CLI setup is in <a href="https://docs.fortinet.com/document/forticnapp/latest/administration-guide/340229/cli-commands-for-pipeline-integration" target="_blank">CLI commands for pipeline integration</a>.
 
@@ -61,9 +63,9 @@ python3 forticnapp_iac_report.py iac-result.json --summary --min-severity high \
 1. Copy `forticnapp_iac_report.py` and the `pci-dss-4/` folder into the repository you scan.
 2. Add the FortiCNAPP credentials as CI/CD variables or repository secrets.
 3. Add the job from the example for your CI system:
-   - GitLab: [`examples/gitlab-ci.yml`](examples/gitlab-ci.yml). Runs on merge requests, on the default branch and on scheduled pipelines. Keeps results for a year.
+   - GitLab: [`examples/gitlab-ci.yml`](examples/gitlab-ci.yml). `iac_report` runs on merge requests and the default branch, and fails a merge request that leaves findings. `pci_evidence` runs after it on the default branch.
    - GitHub Actions: [`examples/github-actions.yml`](examples/github-actions.yml). Runs on pull requests, on pushes to `main` and weekly. Writes a job summary.
-4. In GitLab, add a weekly pipeline schedule on the default branch (Build > Pipeline schedules). A repository with no commits for months still gets fresh evidence.
+4. In GitLab, add a weekly pipeline schedule on the default branch (Build > Pipeline schedules > New schedule). It needs no variables. A repository with no commits for months still gets fresh evidence.
 
 On a merge request, GitLab shows the Code Quality widget, the test summary and a link to the HTML report:
 
@@ -104,19 +106,33 @@ Suppressed findings are left out of the reports. The HTML gives their count.
 
 A PCI DSS assessment covers a period, usually the year since the last one. Some requirements have a shorter cycle. For example, requirement 1.2.7 asks for a review of network security control configurations at least every six months.
 
-### Collect the results
-
 Use results from the default branch only. A feature branch scan shows work in progress, not what you run.
 
-In GitLab, download the result files before the artifacts expire:
+### In GitLab: the evidence job
+
+The `pci_evidence` job in the GitLab example runs in default-branch pipelines, after `iac_report`:
+
+1. It uploads this pipeline's `iac-result.json` to the generic package `pci-evidence`, named by date and time.
+2. It downloads the results of the last 12 months from that package.
+3. It builds `pci-period-report.html` and links it from the pipeline as "PCI period report".
+
+The results are in Deploy > Package registry > pci-evidence. Package files don't expire. A cleanup policy or a user with the Maintainer role can delete them, so limit who has that role. The same scans are also in the FortiCNAPP console, for a cross-check.
+
+On the default branch, `iac_report` reports without failing. The code is already merged there, so the result goes into the evidence instead.
+
+To build the report on your own machine, download the package files into a folder and run the report on it.
+
+### Other CI systems, or results you already have
+
+Collect the default-branch `iac-result.json` files into one folder, then run the report on it. GitHub Actions keeps artifacts for 90 days at most on public repositories, so copy results to a storage bucket from the job.
+
+To pull `iac_report` results from earlier GitLab pipelines, use the collection script. It needs `curl`, `jq` and a GitLab token with `read_api`:
 
 ```bash
 GITLAB_TOKEN=<token> sh examples/collect-gitlab-results.sh mygroup/myproject main evidence/myproject
 ```
 
-The script saves one file per job and skips files it already has. Run it monthly. Set `GITLAB_URL` for a self-managed GitLab. For GitHub Actions, or for longer retention, copy `iac-result.json` to a storage bucket from the job.
-
-### Run the report
+### Run the report by hand
 
 ```bash
 python3 forticnapp_iac_report.py evidence/ --branch main --group pci --map pci-dss-4/policy-map.tsv --html pci-period.html
