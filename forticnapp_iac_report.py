@@ -20,6 +20,8 @@ Outputs, all optional:
   --markdown FILE      Markdown, for a GitHub job summary or a merge request note
   --html FILE          one-page HTML report
 
+Exit codes: 0 done, 1 findings left (with --fail-on-match), 2 bad input.
+
 Standard library only. Python 3.10 or later.
 """
 import argparse
@@ -27,6 +29,7 @@ import csv
 import hashlib
 import html
 import json
+import os
 import pathlib
 import re
 import sys
@@ -34,12 +37,13 @@ import time
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 CQ_SEVERITY = {"critical": "blocker", "high": "critical", "medium": "major", "low": "minor", "info": "info"}
 COLOUR = {"critical": "#b3261e", "high": "#da291c", "medium": "#c77d12", "low": "#6b7680", "info": "#9aa3ab"}
 UNMAPPED = "Not mapped"
+TITLES = {}   # requirement -> short title, from requirements.tsv beside the map
 
 
 # ------------------------------------------------------------------ input
@@ -51,14 +55,27 @@ def load_results(paths):
         files += sorted(p.glob("**/*.json")) if p.is_dir() else [p]
     scans = []
     for f in files:
-        with open(f) as fh:
-            data = json.load(fh)
+        try:
+            with open(f) as fh:
+                data = json.load(fh)
+        except (OSError, ValueError) as err:
+            fail(f"cannot read {f}: {err}. Check the output of the lacework iac scan step.")
         if isinstance(data, dict) and "findings" in data:
             data["_file"] = str(f)
             scans.append(data)
     if not scans:
-        sys.exit("no scan results found in " + ", ".join(paths))
+        fail("no scan results found in " + ", ".join(paths))
     return sorted(scans, key=lambda d: d.get("completedAt") or "")
+
+
+def fail(msg):
+    """Exit 2 on bad input, so a pipeline can tell it from exit 1 (findings left)."""
+    print("error: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def branch_of(scan):
+    return scan.get("gitRepoName", scan["_file"]) + "@" + (scan.get("gitBranch") or "?")
 
 
 def load_map(path):
@@ -69,11 +86,22 @@ def load_map(path):
     with open(path, newline="") as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             req = (row.get("pci_requirement") or row.get("requirement") or "").strip()
-            for key in ("policy_id", "checkov_id"):
-                pid = (row.get(key) or "").strip()
+            ids = [row.get("policy_id") or ""] + (row.get("checkov_id") or "").split(",")
+            for pid in ids:
+                pid = re.sub(r"\(.*?\)", "", pid).strip()
                 if pid and req:
                     out[pid] = req
+    titles = pathlib.Path(path).with_name("requirements.tsv")
+    if titles.exists():
+        with open(titles, newline="") as fh:
+            TITLES.update({r["requirement"].strip(): r["title"].strip()
+                           for r in csv.DictReader(fh, delimiter="\t") if r.get("requirement")})
     return out
+
+
+def req_label(req):
+    title = TITLES.get(req)
+    return f"PCI DSS 4.0 requirement {req}" + (f": {title}" if title else "")
 
 
 def sev(f):
@@ -116,20 +144,24 @@ def day(ts):
 def write_summary(scan, failed, min_sev, out=sys.stdout):
     findings = scan.get("findings") or []
     passed = sum(bool(f.get("pass")) for f in findings)
-    print(f"\nFortiCNAPP IaC: {len(failed)} failed at {min_sev} or above, "
-          f"{passed} passed, {len(findings)} checks in all\n", file=out)
+    print(f"\nFortiCNAPP IaC: {len(failed)} failed at {min_sev} or above. "
+          f"{len(findings)} checks in all: {passed} passed, {len(findings) - passed} failed.\n", file=out)
     if failed:
         w = max(len(f["policyId"]) for f in failed)
-        print(f"{'SEVERITY':9} {'POLICY':{w}}  LOCATION  TITLE", file=out)
+        loc = {id(f): f"{f.get('filePath')}:{f.get('line')}" for f in failed}
+        lw = max(len(v) for v in loc.values())
+        print(f"{'SEVERITY':9} {'POLICY':{w}}  {'LOCATION':{lw}}  TITLE", file=out)
         for f in failed:
-            print(f"{f.get('severity', ''):9} {f['policyId']:{w}}  "
-                  f"{f.get('filePath')}:{f.get('line')}  {f.get('title', '')}", file=out)
+            print(f"{f.get('severity', ''):9} {f['policyId']:{w}}  {loc[id(f)]:{lw}}  {f.get('title', '')}", file=out)
+    gitlab = bool(os.environ.get("GITLAB_CI"))     # collapsible sections are GitLab log markup
     now = int(time.time())
-    print(f"\x1b[0Ksection_start:{now}:all_checks[collapsed=true]\r\x1b[0KAll {len(findings)} checks", file=out)
+    head = f"All {len(findings)} checks, passed and failed"
+    print(f"\x1b[0Ksection_start:{now}:all_checks[collapsed=true]\r\x1b[0K{head}" if gitlab else f"\n{head}:", file=out)
     for f in findings:
         state = "pass" if f.get("pass") else "FAIL"
         print(f"  {state}  {f.get('severity', ''):8} {f.get('policyId')}  {f.get('filePath')}:{f.get('line')}", file=out)
-    print(f"\x1b[0Ksection_end:{now}:all_checks\r\x1b[0K", file=out)
+    if gitlab:
+        print(f"\x1b[0Ksection_end:{now}:all_checks\r\x1b[0K", file=out)
 
 
 def write_junit(scan, min_sev, path):
@@ -164,7 +196,7 @@ def write_codequality(failed, path):
         json.dump(issues, fh, indent=1)
 
 
-def groups_for(findings, group, mapping, label_of=lambda r: f"PCI DSS 4.0 requirement {r}"):
+def groups_for(findings, group, mapping, label_of=req_label):
     if group == "pci":
         by = defaultdict(list)
         for f in findings:
@@ -235,28 +267,30 @@ def write_scan_html(scan, failed, group, mapping, path):
     meta = (f'<div class="meta">{e(scan.get("gitRepoName", ""))}, branch {e(scan.get("gitBranch", ""))} '
             f'at {e((scan.get("gitCommit") or "")[:8])}. Scanned {e(day(scan.get("completedAt")))}.</div>'
             f'<div>{chips(failed)}</div><div class="meta" style="margin-top:10px">{len(failed)} failed, '
-            f'{passed} passed. Grouped by {"PCI DSS requirement" if group == "pci" else "severity"}.</div>')
+            f'{passed} passed{suppressed_note([scan])}. '
+            f'Grouped by {"PCI DSS requirement" if group == "pci" else "severity"}.</div>')
     with open(path, "w") as fh:
         fh.write(page("FortiCNAPP IaC report", meta, f"<table>{''.join(rows)}</table>"))
 
 
 def period_rows(scans, min_sev):
     """One row per repository, policy and resource, across the scans in the period."""
-    latest = {}
+    latest, by_repo = {}, defaultdict(list)
     for s in scans:                                   # oldest first, so the last write wins
-        latest[s.get("gitRepoName", s["_file"])] = s
+        latest[branch_of(s)] = s
+        by_repo[branch_of(s)].append(s)
     rows = {}
     for s in scans:
-        repo = s.get("gitRepoName", s["_file"])
+        repo = branch_of(s)
         for f in failed_findings(s, min_sev):
             key = (repo, f.get("policyId"), f.get("resource"))
             r = rows.setdefault(key, {"f": f, "repo": repo, "first": s.get("completedAt"), "runs": 0})
             r["last"] = s.get("completedAt")
             r["runs"] += 1
-    for (repo, pid, res), r in rows.items():
-        still = any(f.get("policyId") == pid and f.get("resource") == res
-                    for f in failed_findings(latest[repo], min_sev))
-        r["open"] = still
+    for r in rows.values():
+        later = [s for s in by_repo[r["repo"]] if (s.get("completedAt") or "") > (r["last"] or "")]
+        r["open"] = not later
+        r["fixed"] = later[0].get("completedAt") if later else None
     return list(rows.values()), latest
 
 
@@ -274,7 +308,7 @@ def write_period_html(scans, group, mapping, min_sev, path):
         for f in sorted(items, key=lambda f: (not keyed[id(f)]["open"], RANK.get(sev(f), 4))):
             r = keyed[id(f)]
             status = ('<span class="st open">Open</span>' if r["open"]
-                      else f'<span class="st fixed">Fixed</span><div class="desc">by {e(day(latest[r["repo"]].get("completedAt")))}</div>')
+                      else f'<span class="st fixed">Fixed</span><div class="desc">gone from the scan of {e(day(r["fixed"]))}</div>')
             body.append(
                 f'<tr><td><span class="sev" style="background:{COLOUR[sev(f)]}">{e(f.get("severity", ""))}</span></td>'
                 f'<td><b>{e(f.get("title", ""))}</b><div class="desc"><code>{e(f.get("policyId", ""))}</code></div></td>'
@@ -282,14 +316,19 @@ def write_period_html(scans, group, mapping, min_sev, path):
                 f'<td>{e(day(r["first"]))}</td><td>{status}</td></tr>')
     body.append("</table>")
     summary = requirement_summary(scans, rows, mapping) if group == "pci" else ""
-    repos = f"{len(latest)} repositor{'y' if len(latest) == 1 else 'ies'}"
+    repos = ", ".join(sorted(latest)) if len(latest) <= 3 else f"{len(latest)} repository branches"
     meta = (f'<div class="meta">{len(scans)} scans of {repos}, '
             f'{e(day(scans[0].get("completedAt")))} to {e(day(scans[-1].get("completedAt")))}. '
             f'Findings at {min_sev} or above.</div><div>{chips(open_f)}</div>'
             f'<div class="meta" style="margin-top:10px">{len(open_f)} open at the latest scan, '
-            f'{len(rows) - len(open_f)} fixed during the period.</div>')
+            f'{len(rows) - len(open_f)} fixed during the period{suppressed_note(list(latest.values()))}.</div>')
     with open(path, "w") as fh:
         fh.write(page("FortiCNAPP IaC period report", meta, summary + "".join(body)))
+
+
+def suppressed_note(scans):
+    n = sum(bool(f.get("isSuppressed")) for s in scans for f in s.get("findings") or [])
+    return f", {n} suppressed at the latest scan and not shown" if n else ""
 
 
 def requirement_summary(scans, rows, mapping):
@@ -306,7 +345,8 @@ def requirement_summary(scans, rows, mapping):
            '<th>Open</th><th>Fixed in period</th></tr>']
     for req in sorted(ran, key=req_key):
         o, fx = counts[req]
-        out.append(f"<tr><td><b>{req}</b></td><td>{ran[req]} of {len(scans)}</td>"
+        title = f'<div class="desc">{html.escape(TITLES[req])}</div>' if req in TITLES else ""
+        out.append(f"<tr><td><b>{req}</b>{title}</td><td>{ran[req]} of {len(scans)}</td>"
                    f"<td>{o or '&ndash;'}</td><td>{fx or '&ndash;'}</td></tr>")
     out.append("</table><h2 style=\"font-size:17px;margin-top:28px\">Findings by requirement</h2>")
     return "".join(out)
@@ -325,12 +365,18 @@ def main(argv=None):
     ap.add_argument("--min-severity", default="low", choices=list(RANK))
     ap.add_argument("--map", help="TSV mapping policy IDs to requirements, e.g. pci-dss-4/policy-map.tsv")
     ap.add_argument("--group", choices=["severity", "pci"], default="severity")
+    ap.add_argument("--branch", help="use only results from this branch, e.g. main")
     ap.add_argument("--fail-on-match", action="store_true",
                     help="exit 1 when a failed finding at or above --min-severity is left")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
 
     scans = load_results(a.results)
+    if a.branch:
+        scans = [s for s in scans if s.get("gitBranch") == a.branch] or fail(f"no results from branch {a.branch}")
+    if len({branch_of(s) for s in scans}) > len({s.get("gitRepoName") for s in scans}):
+        print("note: results come from more than one branch of a repository. "
+              "Pass --branch with the default branch for an evidence report.", file=sys.stderr)
     mapping = load_map(a.map)
     if a.group == "pci" and not mapping:
         print("note: no --map given, only custom pci_dss_* policies will be grouped", file=sys.stderr)
@@ -352,6 +398,9 @@ def main(argv=None):
         write_markdown(scan, failed, a.group, mapping, a.markdown)
     if a.html and len(scans) == 1:
         write_scan_html(scan, failed, a.group, mapping, a.html)
+    for path in (a.junit, a.codequality, a.markdown, a.html):
+        if path:
+            print(f"wrote {path}", file=sys.stderr)
     return 1 if a.fail_on_match and failed else 0
 
 

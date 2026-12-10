@@ -55,10 +55,31 @@ class PeriodReport(unittest.TestCase):
         out = pathlib.Path(tempfile.mkdtemp()) / "period.html"
         self.assertEqual(run(RESULTS, "--group", "pci", "--map", MAP, "--html", out).returncode, 0)
         page = out.read_text()
-        self.assertIn("2 scans of 1 repository", page)
+        self.assertIn("2 scans of andrewbearsley/lacework-iac-scan-example@main", page)
         self.assertIn("Fixed in period", page)
         self.assertIn('class="st fixed"', page)
         self.assertNotIn("<b>1.4.4, 7.2.1</b>", page)
+
+    def test_branch_scan_does_not_hide_fixes_on_main(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        for f in RESULTS.glob("*.json"):
+            (tmp / f.name).write_text(f.read_text())
+        stale = json.loads((RESULTS / "scan-1.json").read_text())
+        stale.update(gitBranch="old-feature", completedAt="2026-12-31T00:00:00Z")
+        (tmp / "scan-3.json").write_text(json.dumps(stale))
+        out = tmp / "period.html"
+        r = run(tmp, "--branch", "main", "--group", "pci", "--map", MAP, "--html", out)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn('class="st fixed"', out.read_text())
+        mixed = run(tmp, "--html", tmp / "mixed.html")
+        self.assertIn("more than one branch", mixed.stderr)
+
+
+class Errors(unittest.TestCase):
+    def test_missing_result_exits_2(self):
+        r = run("missing.json", "--summary")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("cannot read missing.json", r.stderr)
 
 
 if __name__ == "__main__":

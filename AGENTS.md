@@ -10,7 +10,8 @@ This repo is a report tool for FortiCNAPP (formerly Lacework) IaC scans. It read
 forticnapp_iac_report.py   # The tool. Standard library only
 pci-dss-4/policies/        # Custom Opal policies, one per requirement
 pci-dss-4/policy-map.tsv   # Built-in IaC policy to PCI DSS 4.0 requirement map
-examples/                  # GitLab and GitHub Actions jobs, sample results
+pci-dss-4/requirements.tsv # Short requirement titles the report shows
+examples/                  # CI jobs, the GitLab result collector, sample results
 tests/                     # unittest suite, run in GitHub Actions
 docs/                      # README screenshots
 README.md                  # Install and usage for humans

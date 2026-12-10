@@ -1,8 +1,17 @@
-# FortiCNAPP IaC scan plus readable reports, for .github/workflows/.
-# Repository secrets: LW_ACCOUNT, LW_API_KEY, LW_API_SECRET (and LW_SUBACCOUNT if used).
+# FortiCNAPP IaC scan plus readable reports. Save as .github/workflows/iac-scan.yml.
+#
+# Needs, in the repository: forticnapp_iac_report.py and the pci-dss-4/ folder from this repo.
+# Needs, as repository secrets: LW_ACCOUNT, LW_API_KEY, LW_API_SECRET,
+# and LW_SUBACCOUNT if your tenant uses one.
+# For supply-chain control, pin the actions to commit SHAs and the CLI to a version.
 
 name: iac-scan
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"           # weekly evidence scan of the default branch
 
 jobs:
   iac:
@@ -19,10 +28,13 @@ jobs:
       - name: Install the CLI and the IaC component
         run: |
           curl -s https://raw.githubusercontent.com/lacework/go-sdk/main/cli/install.sh | bash
-          pip install -q checkov
+          pip install -q checkov    # the IaC component runs Checkov for part of its checks
           lacework component install iac --noninteractive
       - name: Scan
-        run: lacework iac scan --custom-policy-dir pci-dss-4/policies --disable-docker --noninteractive --save-result iac-result.json || true
+        # 161 means findings broke the exit conditions. The report step decides.
+        run: |
+          lacework iac scan --custom-policy-dir pci-dss-4/policies --disable-docker \
+            --noninteractive --save-result iac-result.json || [ $? -eq 161 ]
       - name: Report
         run: |
           python3 forticnapp_iac_report.py iac-result.json --summary --min-severity high \
@@ -31,8 +43,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iac-report
+          name: iac-report-${{ github.run_id }}
           path: |
             iac-report.html
             iac-result.json
-          retention-days: 90
+          retention-days: 90        # the GitHub limit for public repos; copy results to storage for a year
