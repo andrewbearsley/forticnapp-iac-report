@@ -75,6 +75,17 @@ class PeriodReport(unittest.TestCase):
         self.assertIn("more than one branch", mixed.stderr)
 
 
+    def test_branch_names_are_escaped(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        scan = json.loads((RESULTS / "scan-1.json").read_text())
+        scan["gitBranch"] = "<script>x</script>"
+        (tmp / "a.json").write_text(json.dumps(scan))
+        scan["completedAt"] = "2026-12-31T00:00:00Z"
+        (tmp / "b.json").write_text(json.dumps(scan))
+        out = tmp / "period.html"
+        run(tmp, "--html", out)
+        self.assertNotIn("<script>", out.read_text())
+
 class Errors(unittest.TestCase):
     def test_missing_result_exits_2(self):
         r = run("missing.json", "--summary")

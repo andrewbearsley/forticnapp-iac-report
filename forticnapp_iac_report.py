@@ -37,7 +37,7 @@ import time
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 CQ_SEVERITY = {"critical": "blocker", "high": "critical", "medium": "major", "low": "minor", "info": "info"}
@@ -316,7 +316,7 @@ def write_period_html(scans, group, mapping, min_sev, path):
                 f'<td>{e(day(r["first"]))}</td><td>{status}</td></tr>')
     body.append("</table>")
     summary = requirement_summary(scans, rows, mapping) if group == "pci" else ""
-    repos = ", ".join(sorted(latest)) if len(latest) <= 3 else f"{len(latest)} repository branches"
+    repos = ", ".join(e(b) for b in sorted(latest)) if len(latest) <= 3 else f"{len(latest)} repository branches"
     meta = (f'<div class="meta">{len(scans)} scans of {repos}, '
             f'{e(day(scans[0].get("completedAt")))} to {e(day(scans[-1].get("completedAt")))}. '
             f'Findings at {min_sev} or above.</div><div>{chips(open_f)}</div>'
